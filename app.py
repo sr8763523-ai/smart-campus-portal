@@ -19,7 +19,7 @@ selected_campus = st.sidebar.selectbox("कैंपस (Campus):", courses_df["
 filtered_courses = courses_df[courses_df["Campus"] == selected_campus]
 filtered_faculty = faculty_df[faculty_df["Campus"] == selected_campus]
 
-# वेबसाइट को 3 टैब्स में बांटना (Information, ML Recommender, AI Chatbot)
+# वेबसाइट को 3 टैब्स में बांटना
 tab1, tab2, tab3 = st.tabs(["📚 कोर्सेज और फीस", "🎯 ML कोर्स रेकमेंडर", "🤖 AI कैंपस चैटबॉट"])
 
 # --- टैब 1: कोर्सेज, फीस और फैकल्टी ---
@@ -54,7 +54,6 @@ with tab2:
         if budget_courses.empty:
             st.error("इस बजट में इस कैंपस में कोई कोर्स उपलब्ध नहीं है। कृपया बजट थोड़ा बढ़ाएं।")
         else:
-            # ML के लिए कोर्स और उसके विषयों का टेक्स्ट जोड़ना
             course_texts = []
             for idx, r in budget_courses.iterrows():
                 subs = " ".join(filtered_faculty[filtered_faculty["Course"] == r["Course"]]["Subject_Taught"].astype(str))
@@ -74,32 +73,32 @@ with tab2:
                 for _, r in budget_courses.iterrows():
                     st.info(f"**{r['Course']}** | कुल 1 साल की फीस: ₹{r['Total_Exact_Fee_1Yr']}")
 
-# --- टैब 3: AI Smart Campus Chatbot (NLP Retrieval) ---
+# --- टैब 3: AI Smart Campus Chatbot (Hinglish + Hindi + English NLP) ---
 with tab3:
     st.header("🤖 AI Smart Campus Assistant")
-    st.write("कैंपस, कोर्स की असली फीस, हिडन चार्जेस या टीचर्स के बारे में कुछ भी पूछें!")
+    st.write("कैंपस, कोर्स की असली फीस, हिडन चार्जेस या टीचर्स के बारे में कुछ भी पूछें (हिंदी या Hinglish में)!")
     
-    # पूरे डेटाबेस को छोटे-छोटे नॉलेज वाक्यों में बदलना
+    # डेटाबेस में Hindi + English + Hinglish कीवर्ड्स जोड़ना ताकि हर तरह का सवाल समझ आए
     knowledge_base = []
     for _, r in courses_df.iterrows():
         knowledge_base.append(
-            f"कैंपस {r['Campus']} में {r['Course']} ({r['Duration']}) की ट्यूशन फीस ₹{r['Tuition_Fee_1Yr']} है, एग्जाम व लैब फीस ₹{r['Exam_And_Lab_Fee']} है, और कुल 1 साल की असली फीस ₹{r['Total_Exact_Fee_1Yr']} है। हिडन चार्जेस: {r['Hidden_Charges_Details']}।"
+            f"Campus {r['Campus']} mein {r['Course']} ({r['Duration']}) ki tuition fee fees ₹{r['Tuition_Fee_1Yr']} hai, exam lab fee ₹{r['Exam_And_Lab_Fee']} hai, aur total kul 1 saal ki asli fees ₹{r['Total_Exact_Fee_1Yr']} hai. Hidden charges extra fee: {r['Hidden_Charges_Details']}."
         )
     for _, r in faculty_df.iterrows():
         knowledge_base.append(
-            f"{r['Campus']} में {r['Course']} कोर्स के लिए {r['Faculty_Name']} ({r['Qualification']}) '{r['Subject_Taught']}' विषय पढ़ाते हैं।"
+            f"{r['Campus']} mein {r['Course']} course ke teacher faculty professor {r['Faculty_Name']} ({r['Qualification']}) hain jo '{r['Subject_Taught']}' subject padhate hain."
         )
 
     if "messages" not in st.session_state:
         st.session_state.messages = [
-            {"role": "assistant", "content": "नमस्ते! मैं आपका Smart Campus AI Assistant हूँ। आप मुझसे फीस, हिडन चार्जेस, या कौन से टीचर क्या पढ़ाते हैं, यह पूछ सकते हैं।"}
+            {"role": "assistant", "content": "नमस्ते! मैं आपका Smart Campus AI Assistant हूँ। आप मुझसे Hinglish या हिंदी में पूछ सकते हैं—जैसे: 'BCA ki fees kitni hai?' या 'AI kaun padhata hai?'"}
         ]
 
     for msg in st.session_state.messages:
         with st.chat_message(msg["role"]):
             st.write(msg["content"])
 
-    user_query = st.chat_input("अपना सवाल लिखें (जैसे: BCA की कुल फीस कितनी है? या AI कौन पढ़ाता है?)...")
+    user_query = st.chat_input("अपना सवाल लिखें (जैसे: BCA ki fees kitni hai? या Monika mam kya padhati hain?)...")
     if user_query:
         st.session_state.messages.append({"role": "user", "content": user_query})
         with st.chat_message("user"):
@@ -111,12 +110,12 @@ with tab3:
         sim_scores = cosine_similarity(tfidf_matrix[-1], tfidf_matrix[:-1]).flatten()
         
         top_indices = sim_scores.argsort()[-3:][::-1]
-        best_answers = [knowledge_base[i] for i in top_indices if sim_scores[i] > 0.05]
+        best_answers = [knowledge_base[i] for i in top_indices if sim_scores[i] > 0.01]
         
         if best_answers:
             reply = "आपके सवाल से जुड़ी सटीक जानकारी यह है:\n\n" + "\n\n".join([f"• {ans}" for ans in best_answers])
         else:
-            reply = "क्षमा करें, मुझे डेटाबेस में इससे जुड़ी सीधी जानकारी नहीं मिली। कृपया कोर्स का नाम (जैसे BCA), 'फीस', या टीचर/सब्जेक्ट का नाम लिखकर पूछें।"
+            reply = "क्षमा करें, मुझे डेटाबेस में इससे जुड़ी सीधी जानकारी नहीं मिली। कृपया कोर्स का नाम (जैसे BCA), 'fees', या टीचर का नाम लिखकर पूछें।"
 
         st.session_state.messages.append({"role": "assistant", "content": reply})
         with st.chat_message("assistant"):
